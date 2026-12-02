@@ -1,0 +1,76 @@
+# TEST FIXTURE: the play-data settings as a TOML file (same sections as SETTINGS in campaign.py).
+# Changing [data], [allocation] or [constraints] mid-campaign is refused: old and new
+# trials would not be comparable. Start a new workdir instead.
+# This copy points at the Yahoo play data and uses mock agents, for testing the plumbing.
+
+[run]
+name = "play"
+workdir = "../runs/play_toml"            # database, rounds, LEAN jobs and dashboard go here
+
+[data]
+path = "../sample_data"             # the universe is every ticker in this data except the benchmark
+format = "csv_wide"              # csv_wide (play data) | lean_zip (LEAN daily zips)
+price_scale = 10000              # lean_zip only: stored price / price_scale = dollars
+benchmark = "SPY"
+in_sample = ["2012-01-01", "2019-12-31"]
+out_of_sample = ["2020-01-01", "2025-12-31"]
+max_tickers = 0                  # 0 = all
+
+[allocation]
+mode = "long_only"               # long_only | long_short | market_neutral
+n_long = 6
+n_short = 0
+weighting = "equal"              # equal | invvol | sqrt_tilt | signal
+rebalance_days = 63
+gross_long = 1.0
+gross_short = 0.0
+vol_target = 0.0                 # annualized fraction (0.15 = 15%); 0 = off
+vol_window = 63
+vol_floor = 0.2
+vol_cap = 2.0
+execution = "next_open"          # signal from the close of day t trades at the open of t+1 (how LEAN fills)
+cost_bps = 5
+margin_rate = 0.0                # annual interest on borrowed cash
+short_borrow_rate = 0.0          # annual fee on short value
+
+[constraints]
+max_weight = 0.25
+max_gross = 1.0
+net_exposure = [0.0, 1.0]
+max_turnover = 0.0               # per rebalance, one-way; 0 = off
+
+[gates]
+dsr_min = 0.95
+beta_max = 0.75                  # absolute beta to the benchmark
+perm_p_max = 0.10
+perm_runs = 1000
+corr_max = 0.75
+oos_sharpe_min = 1.2
+cluster_corr = 0.5               # strategies above this correlation count as one idea
+detone = true
+
+[novelty]
+signal_corr_max = 0.9
+max_clusters_shown = 40
+
+[agents]
+mode = "mock"                    # mock = built-in random formula writer; command = real LLM agents
+count = 5
+per_agent = 20
+model = "claude-opus-5-5"
+reasoning = "low"
+command = 'hermes chat --provider anthropic -m {model} --reasoning {reasoning} --ignore-rules -q "Read {brief} and follow it exactly. Use the read_file and write_file tools."'
+timeout_min = 45
+min_delivered = 3
+retries = 8
+backoff_min = 15
+
+[lean]
+engine_only = true               # true = score out-of-sample with the fast engine instead of LEAN (testing only)
+launcher = "/root/Lean/Launcher/bin/Release/QuantConnect.Lean.Launcher.dll"
+python_dll = ""
+python_path = "/root/Lean/Algorithm/bin/Release"
+data_folder = "data"
+cash = 100000
+timeout_s = 1500
+parallel = 2

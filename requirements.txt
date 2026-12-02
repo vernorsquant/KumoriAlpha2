@@ -1,0 +1,5 @@
+numpy>=1.26
+scipy>=1.11
+numba>=0.59
+pandas>=2.1
+tomli>=2.0; python_version < '3.11'

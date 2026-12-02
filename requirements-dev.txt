@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+vectorbt>=0.26     # cross-check for the simulator test only
+yfinance>=0.2      # tools/download_sample.py only

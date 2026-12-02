@@ -1,0 +1,187 @@
+[
+ {
+  "name": "hl_relationship",
+  "origin": "v1",
+  "text": "high-low RELATIONSHIP dynamics (correlation and co-movement of highs vs lows across windows): rank(ts_corr(high,low,126)); rank(ts_corr(ts_delta(high,1),ts_delta(low,1),63)); HL-range correlation with volume rank(ts_corr((high-low)/close,log(volume+1),126)); high-low spread momentum rank(ts_delta((high-low)/close,63)); co-movement stability rank(-1*ts_std(ts_corr(high,low,63),126)). Sign: coordinated steady H/L expansion = sponsorship accumulation."
+ },
+ {
+  "name": "open_close_struct",
+  "origin": "v1",
+  "text": "open/close RELATIONSHIP structures (close location value dead — you mine oc term structures): oc-return persistence rank(ts_mean(log(close/open),126)); oc-vol term structure rank(ts_std(log(close/open),63)/(ts_std(log(close/open),252)+1e-9)); oc drift t-stat rank(ts_mean(log(close/open),63)/(ts_std(log(close/open),63)+1e-9)); oc momentum rank(ts_delta(ts_mean(close/open,63),126)); gap-adjusted oc rank(ts_mean(close/open,63)/(ts_mean(open/ts_delay(close,1),63)+0.001)). Sign: steady positive oc drift = sponsorship."
+ },
+ {
+  "name": "delay_price_shapes",
+  "origin": "v1",
+  "text": "delay/autocorrelation structures of PRICES (plain momentum banned; autocorrelation SHAPES are unmined): rank(ts_corr(close,ts_delay(close,5),126)); rank(ts_corr(close,ts_delay(close,21),252)); rank(ts_corr(rank(close),ts_delay(rank(close),5),126)); multi-lag consistency rank(ts_corr(close,ts_delay(close,10),63))*rank(ts_corr(close,ts_delay(close,20),126)); delay-improvement rank(ts_delta(ts_corr(close,ts_delay(close,5),126),63)). Sign: positive price autocorrelation = trending institutional book."
+ },
+ {
+  "name": "volprice_corr",
+  "origin": "v1",
+  "text": "volatility-price CORRELATION shapes (cov/rho between returns and their own vol or price level — unmined as signals): rank(ts_corr(abs(returns),close,126)); rank(ts_corr(abs(returns),ts_delta(close,1),63)); rank(ts_corr(ts_std(returns,21),close,252)); cov-normalized rank(ts_cov(returns,close,126)/(ts_std(returns,126)*ts_std(close,126)+1e-9)); sign interactions rank(ts_corr(sign(returns),abs(returns),63)). Sign: vol falling as price rises = sponsorship."
+ },
+ {
+  "name": "highlow_trend",
+  "origin": "v1",
+  "text": "high-series and low-series TREND structures (trend of the highs and lows separately, not close): rank(ts_delta(ts_max(high,63),63)/(ts_mean(high,126)+1)); rank(ts_delta(ts_min(low,63),63)/(ts_mean(low,126)+1)); highs-rising consistency rank(ts_mean(where(ts_max(high,21)>ts_delay(ts_max(high,21),21),1,0),126)); lows-rising consistency same with ts_min; HL dual-trend product rank(ts_delta(ts_max(high,63),63))*rank(ts_delta(ts_min(low,63),63)) normalized. Sign: rising highs AND rising lows together = clean sponsorship uptrend."
+ },
+ {
+  "name": "liq_improve",
+  "origin": "v1",
+  "text": "liquidity-improvement dynamics as STANDALONE signals (Amihud-family shapes, but standalone not gate): improvement of Amihud illiquidity over multiple windows, turnover-improvement shapes rank(ts_delta(ts_mean(volume,21),63)), illiquidity percentile momentum rank(ts_delta(ts_rank(ts_mean(abs(returns)/(volume*close+1),20),252),63)), dollar-volume stability ratios rank(ts_mean(volume*close,63)/(ts_mean(volume*close,252)+1)), participation consistency rank(-1*ts_std(volume/(adv20+1),126)). Sign: sponsorship thesis favors names whose liquidity is IMPROVING or consistently deep."
+ },
+ {
+  "name": "skew_term",
+  "origin": "v1",
+  "text": "skew and kurtosis TERM STRUCTURE (multi-window distribution shapes — returns-skew 252 was already mined in an earlier round, do not reproduce it directly): skew ratios rank(ts_skew(returns,63)/(abs(ts_skew(returns,252))+0.1)); skew improvement rank(ts_delta(ts_skew(returns,126),126)); kurtosis-skew interactions rank(ts_skew(returns,126)/(ts_kurt(returns,126)+1)); mixed-window skew pairs rank(ts_skew(returns,63))*rank(ts_skew(returns,336)) with 336 built if windows<=300 else use 252; vwap-relative distribution shapes rank(ts_skew(close/vwap,252)). Sign: calm right-tailed distributions = steady sponsorship."
+ },
+ {
+  "name": "range_percentile",
+  "origin": "v1",
+  "text": "high-low range percentile shapes and Williams-style positions (range LEVEL at one window is mined — you mine percentile/persistence structures): ts_rank((high-low)/close,252) percentile persistence rank(ts_mean(ts_rank((high-low)/close,252),63)); Williams %R dynamics rank(ts_mean(-1*(ts_max(high,21)-close)/(ts_max(high,21)-ts_min(low,21)+0.001),63)) and windows 63/126; range-percentile momentum rank(ts_delta(ts_rank((high-low)/close,126),63)); range contraction-expansion cycles rank(ts_corr((high-low)/close,ts_delta((high-low)/close,1),63)). Sign: tight persistent ranges = sponsorship."
+ },
+ {
+  "name": "vp_divergence",
+  "origin": "v1",
+  "text": "volume-price DIVERGENCE persistence (price up on falling volume etc. as persistent shapes): divergence persistence rank(-1*ts_mean(sign(returns)*(1-sign(ts_delta(volume,1)*sign(returns))),126)) — build carefully with where(); cumulative divergence rank(ts_sum(returns*sign(ts_delta(volume,1)),126)/(ts_std(returns,126)+0.001)); price-up-volume-down streaks via where/ts_mean at 63/126/252; divergence-adjusted momentum rank(ts_sum(returns,63)/(ts_sum(abs(returns),63)+0.001)) crossed with volume direction. Sign: divergence from sponsorship is bearish."
+ },
+ {
+  "name": "longhorizon_rev",
+  "origin": "v1",
+  "text": "long-horizon reversal/mean-reversion shapes ON QUALITY-CONTEXT names (plain reversal banned; you mine LONG-window reversion conditioned on calm): rank(-1*ts_delta(close,252)/close) variants conditioned by low vol via where(ts_std(returns,126)<ts_mean(ts_std(returns,126),252),1,0) multipliers; 12-month reversion with skip-month rank(-1*(close/ts_delay(close,252)-1))+rank(-1*(close/ts_delay(close,21)-1)) shapes; reversion-of-extremes rank(ts_delta(close,252)/(ts_max(high,252)-ts_min(low,252)+0.001)); long-window z-score reversion rank(-1*zscore(close/ts_mean(close,252)-1)). Sign: calm names reverting from extremes mean-revert UP (institutional re-accumulation)."
+ },
+ {
+  "name": "adv_term",
+  "origin": "v1",
+  "text": "ADV term-structure shapes (adv5..adv180 relative structures — persistence of the short/long volume balance): rank(ts_mean(adv5/(adv60+1),63)) persistence and windows 21/126; adv ratio momentum rank(ts_delta(adv20/(adv120+1),63)); adv ratio stability rank(-1*ts_std(adv10/(adv120+1),126)); adv-improvement rank(ts_delta(adv20,63)/(adv120+1)); participation-vs-adv trend rank(ts_corr(volume/adv20, close, 126)). Sign: deepening steady liquidity = sponsorship."
+ },
+ {
+  "name": "intra_range_vol",
+  "origin": "v1",
+  "text": "intraday-range volatility ESTIMATORS as term structures (wave-1 mined single-window; you mine structures): Parkinson ratio pairs rank(ts_mean((high-low)^2/close^2,21)/(ts_mean((high-low)^2/close^2,126)+1e-9)); range-vol-of-vol rank(-1*ts_std(ts_mean((high-low)/close,21),126)); range-percentile-improvement rank(ts_delta(ts_rank(ts_mean((high-low)/close,21),252),63)); close-position vol interaction rank(ts_mean((close-low)/(high-low+0.001),63)*ts_mean((high-low)/close,63)) signed with reasoning. Sign: contracting range vol = sponsorship."
+ },
+ {
+  "name": "ret_skew_pairs",
+  "origin": "v1",
+  "text": "up/down return MAGNITUDE pair structures (up/down vol share was tested once as a gate — standalone shapes unmined): up/down magnitude ratios at multiple windows 21/63/126/252 with +0.001 denominators; up-day magnitude consistency rank(-1*ts_std(where(returns>0,returns,0),126)); down-magnitude trend rank(ts_delta(ts_mean(where(returns<0,abs(returns),0),126),63)); asymmetric-vol ratio rank(ts_std(where(returns>0,returns,0),63)/(ts_std(where(returns<0,returns,0),63)+0.001)); pair correlations rank(ts_corr(where(returns>0,returns,0),where(returns<0,abs(returns),0),126)). Sign: gains dominating losses smoothly = sponsorship."
+ },
+ {
+  "name": "price_path_entropy",
+  "origin": "v1",
+  "text": "price-path SMOOTHNESS/efficiency shapes (path geometry mined single-window; you mine efficiency-ratio structures): Kaufman efficiency ratio rank(abs(close-ts_delay(close,126))/(ts_sum(abs(ts_delta(close,1)),126)+0.001)) at windows 63/126/252; path-friction trend rank(ts_mean(returns,126)/(ts_sum(abs(returns),126)/126+0.001)); directional consistency rank(ts_sum(sign(returns),126)/126); efficiency improvement rank(ts_delta(KER-style-short,63)) with the KER built inline. Sign: high directional efficiency = institutional accumulation."
+ },
+ {
+  "name": "vol_regime_shapes",
+  "origin": "v1",
+  "text": "volatility REGIME persistence shapes (regime level is dead; REGIME-STABILITY shapes are unmined): rank(ts_mean(where(ts_std(returns,21)<ts_quantile_style_proxy,1,0),126)) built with rolling means instead of quantiles; calm-day fraction rank(ts_mean(where(returns*returns<ts_mean(returns*returns,252),1,0),126)); low-vol streaks rank(ts_mean(where(ts_std(returns,21)<ts_mean(ts_std(returns,21),126),1,0),126)); regime-change frequency rank(-1*ts_sum(abs(ts_delta(sign(ts_std(returns,21)<ts_mean(ts_std(returns,21),126)),1)),126)/126) built with where; vol-band occupancy rank(ts_mean(where(ts_std(returns,63)<ts_delay(ts_std(returns,63),126),1,0),126)). Sign: stable calm regimes = sponsorship."
+ },
+ {
+  "name": "gap_decomp_grid",
+  "origin": "v1",
+  "text": "the intraday-minus-overnight drift-spread mechanism at a window/transform GRID (wave-30 hit kf003 IS 1.24 with the 126-window rank-mean spread; the mechanism is PROVEN — you vary window and transform, never re-derive the 126 verbatim): drift spread = rank(ts_mean(log(close/open+1e-9),W)-ts_mean(log(open/(ts_delay(close,1)+0.001)+1e-9),W)) with W 21/42/63/252/504; ts_rank of the daily spread rank(ts_mean(ts_rank(log(close/open+1e-9)-log(open/(ts_delay(close,1)+0.001)+1e-9),252),63)); decay-weighted spread rank(decay_linear(dailyspread,42)); cumulative spread rank(ts_sum(dailyspread,126)) and ts_sum 252; spread stability rank(-1*ts_std(dailyspread,126)); spread extremes rank(ts_max(dailyspread,252)) and ts_min forms. Sign: positive open-session drift = tradable operator accumulation."
+ },
+ {
+  "name": "gap_decomp_cond",
+  "origin": "v1",
+  "text": "drift-spread CONDITIONED and INTERACTED forms (wave-30 proved the raw spread at W126; you condition it — NEVER condition on volume level or volume ranks — those shapes are already mined, do not reuse; condition on calm/range/variance states): spread in calm regimes rank(ts_mean(dailyspread*where(ts_std(returns,21)<ts_mean(ts_std(returns,21),126),1,0),126)) - SELF-REFERENTIAL calm-state test (calmer than own 6-month baseline), never hard absolute constants; spread in tight-range regimes rank(ts_mean(dailyspread*where((high-low)/close<ts_mean((high-low)/close,126),1,0),126)); spread minus noisy-day spread rank(ts_mean(dailyspread*where(returns*returns>ts_mean(returns*returns,63),1,0),63))*-1; spread z-scored per name rank(zscore(ts_mean(dailyspread,126))); spread-of-spreads rank(ts_mean(log(close/open+1e-9),126))-rank(ts_mean(log(open/(ts_delay(close,1)+0.001)+1e-9),126)) at 63/252 pairs; signed_power emphasis rank(signed_power(ts_mean(dailyspread,126),2)). Define dailyspread inline each time (single expression, no variables). Sign: spread that survives ONLY in calm regimes = genuine sponsorship."
+ },
+ {
+  "name": "gap_events_v2",
+  "origin": "v1",
+  "text": "overnight-gap EVENT dynamics, second draw (wave-30 mined these shallow — you go deeper on structure, never vol-of-gap, never volume-conditioned): follow-through rate at 63/126/252 rank(ts_mean(where(open>ts_delay(close,1),where(close>open,1,0),W)),W) built inline with W varied; gap-fill HALF-LIFE proxies rank(-1*ts_mean(where(open>ts_delay(close,1),(open-close)/(open+0.001),0),126)) vs 21/252; down-gap follow-through rank(ts_mean(where(open<ts_delay(close,1),where(close<open,1,0),0),126)); overnight-intraday correlation at 63/252 rank(ts_corr(log(open/(ts_delay(close,1)+0.001)+1e-9),log(close/open+1e-9),N)); up-gap frequency trend rank(ts_delta(ts_mean(where(open>ts_delay(close,1),1,0),126),63)); consecutive-gap streaks via ts_sum(where(...,1,0),5)/5; open-gap-size vs follow-through interaction rank(ts_mean(where(open>ts_delay(close,1),log(open/(ts_delay(close,1)+0.001)+1e-9)*where(close>open,1,0),0),126)). Sign: gaps that hold = institutional book."
+ },
+ {
+  "name": "asym_dd_v2",
+  "origin": "v1",
+  "text": "asymmetric-range + drawdown-geometry SECOND draw (wave-30 first draws topped at 0.69 — you take the best shapes deeper and cross the two mechanisms): down-range share at 63/252 rank(-1*ts_sum((high-low)/close*where(returns<0,1,0),W)/(ts_sum((high-low)/close,W)+1e-9)); down-share times underwater interaction rank(downshare*underwaterfrac) built inline; underwater fraction at 21/63 rank(-1*ts_mean(where(close<ts_max(high,W),1,0),126)); off-trough occupancy rank(ts_mean(where(close>ts_min(low,126),1,0),63)); depth steadiness rank(-1*ts_std(ts_max(high,252)/close-1,126); trough-improvement rank(ts_delta(close/(ts_min(low,63)+0.001),21)); recovery-speed times calm-range rank(ts_delta(close/(ts_min(low,126)+0.001),63)*ts_mean((high-low)/close,126)*-1). Sign: orderly downside + brief shallow drawdowns = sponsorship."
+ },
+ {
+  "name": "vr_volshape_v2",
+  "origin": "v1",
+  "text": "variance-ratio + volume-shape SECOND draw (first draws weak: 0.57/0.49 — take only the strongest shapes and push structure): VR q5/q21 ratio rank(power(ts_std(ts_sum(returns,5),126)/(ts_std(returns,126)+1e-9),2)/power(ts_std(ts_sum(returns,21),126)/(ts_std(returns,126)+1e-9),2)); VR at N252 both signs; log-volume kurtosis at 126 rank(-1*ts_kurt(log(volume+1),126)); volume-skew x VR interaction rank(-1*ts_skew(log(volume+1),126))*rank(-1*power(ts_std(ts_sum(returns,5),252)/(ts_std(returns,252)+1e-9),2)); decay-weighted VR rank(decay_linear(VR,21)) built inline; VR-of-log_returns variant replacing returns with log_returns. Sign: anti-persistent paths with calm fat-free volume = sponsorship; test both VR signs."
+ },
+ {
+  "name": "gap_overnight",
+  "origin": "v1",
+  "text": "overnight-gap and intraday/overnight return DECOMPOSITION dynamics (overnight-gap VOL 63d was already mined — you mine gap DIRECTION, persistence and decomposition, NEVER vol-of-gap forms): overnight-return persistence rank(ts_mean(log(open/(ts_delay(close,1)+0.001)+1e-9),126)) and windows 63/252; intraday-minus-overnight drift spread rank(ts_mean(log(close/open+1e-9),126)-ts_mean(log(open/(ts_delay(close,1)+0.001)+1e-9),126)); gap-follow-through rate rank(ts_mean(where(open>ts_delay(close,1),where(close>open,1,0),0),126)) and window 63; gap-fill speed rank(-1*ts_mean(where(open>ts_delay(close,1),(open-close)/(open+0.001),0),63)); overnight-intraday correlation rank(ts_corr(log(open/(ts_delay(close,1)+0.001)+1e-9),log(close/open+1e-9),126)); up-gap frequency rank(ts_mean(where(open>ts_delay(close,1),1,0),252)). Sign: gaps that HOLD through the day = institutional sponsorship; fading gaps = retail drift."
+ },
+ {
+  "name": "variance_ratio",
+  "origin": "v1",
+  "text": "variance-ratio / random-walk-deviation shapes (VR of horizon q at est window N = power(ts_std(ts_sum(returns,q),N)/(ts_std(returns,N)+1e-9),2) — the 1/q constant is irrelevant under rank, omit it): VR levels rank(-1*power(ts_std(ts_sum(returns,5),126)/(ts_std(returns,126)+1e-9),2)) with q 5/10/21, N 126/252, BOTH signs; VR term spread rank(VR21minusVR5) built inline; VR improvement rank(ts_delta(VR,63)) built inline; sign-conditioned VR rank(sign(ts_mean(returns,126))*VR) built inline. Distinct from path-entropy (abs-based) and vol-regime (level-based): this compares AGGREGATED-return variance against scaled daily variance. Sign thesis: sponsored names show orderly anti-persistent paths (VR<1) at q 5-21 — but test both signs across the 20."
+ },
+ {
+  "name": "volume_shape",
+  "origin": "v1",
+  "text": "distribution SHAPE of volume (volume-rank STABILITY 63d is already mined — never ts_std(ts_rank(volume,63),...); volume level/surge/change forms are dead): log-volume skew rank(-1*ts_skew(log(volume+1),126)) and 252; log-volume kurtosis rank(-1*ts_kurt(log(volume+1),252)); volume-percentile occupancy rank(ts_mean(ts_rank(volume,252),126)) — a level read at long window, distinct from the already-mined 63d stability shape; shape stability rank(-1*ts_std(ts_skew(log(volume+1),63),126)); decay-weighted percentile rank(decay_linear(ts_rank(volume,252),21)). Sign: calm, right-sparse, low-kurtosis volume = steady sponsorship; episodic fat tails = attention spikes (bearish)."
+ },
+ {
+  "name": "range_semivar",
+  "origin": "v1",
+  "text": "asymmetric RANGE on down vs up days (range LEVEL/percentile is already mined — you mine the UPSIDE/DOWNSIDE SPLIT of range, never its level): down-range share rank(-1*ts_sum((high-low)/close*where(returns<0,1,0),126)/(ts_sum((high-low)/close,126)+1e-9)) and window 63; up-range trend rank(ts_delta(ts_mean(where(returns>0,(high-low)/close,0),126),63)); range semivar ratio rank(power(ts_std(where(returns<0,(high-low)/close,0),126)/(ts_std(where(returns>0,(high-low)/close,0),126)+1e-9),2)) and the inverted form; signed-range concordance rank(ts_corr((high-low)/close,sign(returns),126)); down-share improvement rank(ts_delta(downshare,63)) built inline. Sign: sponsorship = orderly names whose DOWN days carry the LEAST range."
+ },
+ {
+  "name": "drawdown_geometry",
+  "origin": "v1",
+  "text": "drawdown-recovery GEOMETRY as occupancy/duration shapes (52w-high proximity LEVEL is dead; reversion-of-extremes belongs to another territory — you mine time-below/time-above dynamics): underwater fraction rank(-1*ts_mean(where(close<ts_max(high,63),1,0),126)) at 63/126/252; off-trough occupancy rank(ts_mean(where(close>ts_min(low,63),1,0),126)); drawdown depth steadiness rank(-1*ts_std(ts_max(high,126)/close-1,63)); trough-proximity improvement rank(ts_delta(close/(ts_min(low,126)+0.001),63)); underwater-fraction trend rank(ts_delta(ts_mean(where(close<ts_max(high,126),1,0),126),63)). Sign: sponsored names spend little time underwater and leave troughs steadily."
+ },
+ {
+  "name": "residual_momentum",
+  "origin": "v2",
+  "text": "stock-specific return dynamics with the market's part removed. Build on ts_resid(returns, mkt, d) and ts_beta(returns, mkt, d): persistence, reversal, smoothness and volatility of the residual; residual drift per unit of residual risk; residual behaviour around market up and down days. The edge must come from the stock-specific part, not from beta."
+ },
+ {
+  "name": "beta_structure",
+  "origin": "v2",
+  "text": "the SHAPE and stability of market sensitivity, not its level alone: beta now versus beta a year ago, beta on down-market days versus up-market days (ts_mean_if with mkt<0 and mkt>0), stability of beta (ts_std of ts_beta), and any classic signal with beta removed across stocks via neutralize(x, ts_beta(returns, mkt, d)). Favour designs that end up with low market exposure."
+ },
+ {
+  "name": "peer_relative",
+  "origin": "v2",
+  "text": "a stock against its statistical peers. peer_mean(x, d, k) is the average of x over the k stocks that moved most like this one over the last d days. Mine the gap between a stock and its peers: short-horizon divergence that should close, slow leadership that should persist, peer-relative volume, range or gap behaviour. Works with no sector labels."
+ },
+ {
+  "name": "event_time",
+  "origin": "v2",
+  "text": "time since something happened. days_since(cond) counts days since a condition was last true: a new 126- or 252-day high or low, a large gap, a volume spike, a volatility burst, a streak ending. Mine post-event drift and decay, the spacing of events, and interactions such as 'recent high AND quiet since'."
+ },
+ {
+  "name": "trend_quality",
+  "origin": "v2",
+  "text": "how clean a trend is, not how big. ts_slope(x, d) is the trend-line slope and ts_r2(x, d) how well a straight line fits. Mine smooth versus jagged advances in log price, slope changes across horizons, trend quality of volume or range, and slope scaled by residual noise. Plain momentum is covered: quality and shape are the subject."
+ },
+ {
+  "name": "downside_risk",
+  "origin": "v2",
+  "text": "asymmetric risk. ts_downside_std(x, d) is the volatility of down days only and ts_max_drawdown(close, d) the worst peak-to-trough fall in the window. Mine the ratio of downside to total volatility, drawdown depth versus recovery speed, changes in downside risk, and stocks whose losses are small relative to their gains."
+ },
+ {
+  "name": "conditional_means",
+  "origin": "v2",
+  "text": "averages taken only on certain days. ts_mean_if(x, cond, d) averages x over the days in the window where cond holds. Condition on market state (mkt<0, mkt>0, large moves of mkt), on the stock's own state (gap>0, high volume, wide range) or on combinations, and compare the two sides: up-day versus down-day volume, returns on market-down days, intraday drift after gaps up versus down."
+ },
+ {
+  "name": "liquidity_impact",
+  "origin": "v2",
+  "text": "price impact and trading activity. amihud is the absolute return per dollar traded and dollar_volume the dollars traded. Mine CHANGES and shapes: impact falling while price is stable, impact term structure (short versus long window), stability of dollar volume, impact on up days versus down days. Levels of liquidity are a size proxy and are not the subject."
+ },
+ {
+  "name": "distribution_shape",
+  "origin": "v2",
+  "text": "the shape of the return distribution beyond mean and volatility. ts_median(x, d) and ts_quantile(x, d, q) give robust location and tails. Mine mean-minus-median gaps, upper versus lower quantile spreads, tail asymmetry of intraday versus overnight returns, and how these shapes change between horizons."
+ },
+ {
+  "name": "serial_dependence",
+  "origin": "v2",
+  "text": "how today relates to yesterday. ts_autocorr(x, d, lag) is the correlation of x with its own past. Mine autocorrelation of returns, of intraday and overnight parts separately, of volume and of range; differences across lags; and changes in autocorrelation through time. Positive, negative and changing dependence are all candidates."
+ },
+ {
+  "name": "neutralized_classics",
+  "origin": "v2",
+  "text": "well-known signal families with their unwanted exposures stripped out. Use neutralize(x, y) to remove volatility, beta, liquidity or recent-return effects from a signal across stocks, winsorize(x, k) to stop outliers dominating, and bucket(x, n) to compare stocks only within the same volatility or liquidity bucket. What is left after neutralizing is the subject."
+ },
+ {
+  "name": "smooth_states",
+  "origin": "v2",
+  "text": "slow, stable signals. ts_ema(x, d) smooths with more weight on recent days, hump(x, t) holds a value until it moves by more than t, ts_zscore(x, d) and ts_ir(x, d) measure a level against its own history. Mine persistent states: sustained calm, sustained accumulation, level shifts that hold. The portfolio rebalances rarely, so slow signals fit it."
+ }
+]

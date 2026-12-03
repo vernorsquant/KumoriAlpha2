@@ -16,3 +16,6 @@ campaigns/*/preflight/ret/
 campaigns/*/preflight/preflight.json
 campaigns/*/preflight/screen_summary.json
 campaigns/*/preflight/agreement.json
+campaigns/*/preflight/*.json
+!campaigns/*/preflight/new_data_seeds.json
+campaigns/*/preflight/before_delist_fix/

@@ -82,6 +82,9 @@ class KumoriCloudOOS(QCAlgorithm):
             if sec is None:
                 sec = self.add_equity(t, Resolution.DAILY)
             sec.set_slippage_model(ConstantSlippageModel(job["slippage"]))
+            # the engine charges cost_bps per trade as its whole trading cost; charging broker fees on
+            # top would count costs twice, so the cloud run uses the same single cost
+            sec.set_fee_model(ConstantFeeModel(0))
             sec.set_leverage(job.get("leverage", 2))     # the book's gross can exceed the 2x default: without this, orders are rejected
             self.sym[t] = sec.symbol
         self.bench = self.add_equity(job["benchmark"], Resolution.DAILY).symbol

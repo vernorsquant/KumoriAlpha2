@@ -43,12 +43,14 @@ from AlgorithmImports import *
 import base64
 import gzip
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 
 class KumoriCloudOOS(QCAlgorithm):
     def initialize(self):
         raw = self.object_store.read("__KEY__")
+        import hashlib
+        self.stamp = hashlib.sha256(raw.encode("ascii")).hexdigest()[:16]
         job = json.loads(gzip.decompress(base64.b64decode(raw)).decode("utf-8"))
         y, m, d = (int(x) for x in job["start"].split("-"))
         self.set_start_date(y, m, d)
@@ -63,9 +65,24 @@ class KumoriCloudOOS(QCAlgorithm):
         for row in job["schedule"]:
             self.sched[row["d"]] = {tickers[i]: w / 1e6 for i, w in zip(row["i"], row["w"])}
         self.sym = {}
+        resolve = job.get("resolve", {})
         for t in tickers:
-            sec = self.add_equity(t, Resolution.DAILY)
+            sec = None
+            d = resolve.get(t)
+            if d:
+                # resolve the ticker as of its last trading day here, so delisted names and
+                # recycled tickers (stored with a trailing digit) map to the right company
+                try:
+                    tk = t.rstrip("0123456789") or t
+                    y, m, dd = (int(x) for x in d.split("-"))
+                    sid = SecurityIdentifier.generate_equity(tk, Market.USA, True, None, datetime(y, m, dd))
+                    sec = self.add_security(Symbol(sid, tk), Resolution.DAILY)
+                except Exception:
+                    sec = None
+            if sec is None:
+                sec = self.add_equity(t, Resolution.DAILY)
             sec.set_slippage_model(ConstantSlippageModel(job["slippage"]))
+            sec.set_leverage(job.get("leverage", 2))     # the book's gross can exceed the 2x default: without this, orders are rejected
             self.sym[t] = sec.symbol
         self.bench = self.add_equity(job["benchmark"], Resolution.DAILY).symbol
         self.set_benchmark(self.bench)
@@ -73,6 +90,8 @@ class KumoriCloudOOS(QCAlgorithm):
         self.target_w = 0.0
         self.traded_w = 0.0
         self.rebalances = 0
+        self.order_errors = 0
+        self.missed = {}
 
     def on_data(self, data):
         if not data.bars.contains_key(self.bench):
@@ -93,11 +112,25 @@ class KumoriCloudOOS(QCAlgorithm):
             if s is not None and self.securities[s].has_data and self.securities[s].price > 0:
                 orders.append(PortfolioTarget(s, float(w)))
                 self.traded_w += abs(w)
+            else:
+                self.missed[t] = self.missed.get(t, 0.0) + abs(w)
         if orders:
             self.set_holdings(orders)
         self.rebalances += 1
 
+    def on_order_event(self, order_event):
+        if order_event.status == OrderStatus.INVALID:
+            self.order_errors += 1
+
     def on_end_of_algorithm(self):
+        self.set_runtime_statistic("OrderErrors", str(self.order_errors))
+        self.set_runtime_statistic("Stamp", "k-" + self.stamp)   # a bare hex value is silently dropped by QuantConnect
+        worst = sorted(self.missed, key=lambda t: -self.missed[t])
+        self.set_runtime_statistic("UntradedCount", str(len(worst)))
+        for k in range(4):                                # the 80 tickers with the most untraded weight
+            part = worst[k * 20:(k + 1) * 20]
+            if part:
+                self.set_runtime_statistic(f"Untraded{k + 1}", " ".join(part))
         cov = self.traded_w / self.target_w if self.target_w else 0.0
         self.set_runtime_statistic("WeightCoverage", f"{cov:.4f}")
         self.set_runtime_statistic("Rebalances", str(self.rebalances))
@@ -202,6 +235,12 @@ class QCClient:
                 last = int(float(prog) * 10)
                 log(f"    cloud backtest {bid[:8]}: {float(prog):.0%}")
             if bt.get("completed"):
+                # the final statistics can arrive a little after the run completes
+                for _ in range(30):
+                    if (bt.get("statistics") or {}).get("Sharpe Ratio") is not None:
+                        break
+                    time.sleep(20)
+                    bt = self.post("backtests/read", {"projectId": project_id, "backtestId": bid}).get("backtest", {}) or bt
                 return bt
         raise RuntimeError("backtest timed out")
 
@@ -255,6 +294,28 @@ def member_run(spec, formula: str, window: str = "oos") -> tuple[list, np.ndarra
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def last_price_dates(spec) -> dict:
+    """Last trading day of every ticker in the price folder (lean_zip data only), cached."""
+    if spec.data.format != "lean_zip":
+        return {}
+    cache = spec.workdir / "cache" / "last_price_dates.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    import zipfile
+    out = {}
+    for z in sorted(Path(spec.data.path).glob("*.zip")):
+        try:
+            with zipfile.ZipFile(z) as zf:
+                tail = zf.read(zf.namelist()[0])[-200:].decode("ascii", "ignore").strip().splitlines()[-1]
+            d = tail.split(",")[0].split(" ")[0]
+            out[z.stem.upper()] = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+        except Exception:
+            continue
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(out))
+    return out
+
+
 def pack(spec, sched: list, window: str = "oos", label=0) -> bytes:
     """A weight schedule as the compressed blob the cloud algorithm reads."""
     lo, hi = {"is": spec.data.in_sample, "val": spec.data.validation, "oos": spec.data.out_of_sample}[window]
@@ -262,7 +323,8 @@ def pack(spec, sched: list, window: str = "oos", label=0) -> bytes:
     pos = {t: i for i, t in enumerate(tickers)}
     rows = [{"d": row["decision_date"], "i": [pos[t] for t in row["weights"]],
              "w": [int(round(w * 1e6)) for w in row["weights"].values()]} for row in sched]
-    job = {"trial_id": label, "start": lo, "end": hi,
+    last = last_price_dates(spec)
+    job = {"trial_id": label, "start": lo, "end": hi, "leverage": float(np.ceil(spec.constraints.max_gross) + 1), "resolve": {t: last[t] for t in tickers if t in last},
            "cash": spec.lean.cash, "benchmark": spec.data.benchmark, "slippage": spec.allocation.cost_bps / 1e4,
            "tickers": tickers, "schedule": rows}
     return base64.b64encode(gzip.compress(json.dumps(job, separators=(",", ":")).encode(), 9))
@@ -327,7 +389,10 @@ def _num(v):
 
 def cloud_backtest(spec, client: QCClient, name: str, blob: bytes, log=print) -> dict:
     """Upload one schedule, backtest it on QuantConnect, return the cloud statistics."""
-    key = f"kumori2/{spec.run.name}/{name}.b64"
+    # A key is never reused: backtest nodes can serve an older copy of a key for a while, and a
+    # stale schedule would be traded without any error. The algorithm reports the stamp it read.
+    stamp = hashlib.sha256(blob).hexdigest()[:16]
+    key = f"kumori2/{spec.run.name}/{name}_{int(time.time())}_{stamp}.b64"
     log(f"  {name}: uploading schedule ({len(blob) / 1e6:.2f} MB) to the Object Store")
     up = client.object_set(key, blob)
     if not up.get("success"):
@@ -352,7 +417,15 @@ def cloud_backtest(spec, client: QCClient, name: str, blob: bytes, log=print) ->
         client.object_delete(key)
     s = bt.get("statistics", {}) or {}
     rt = bt.get("runtimeStatistics", {}) or {}
-    return {"cloud_project": pid, "cloud_backtest": bt.get("backtestId"),
+    if str(rt.get("Stamp", "")) != "k-" + stamp:
+        raise RuntimeError(f"the cloud run read a different schedule than the one uploaded "
+                           f"(stamp {rt.get("Stamp")} != {stamp}); result discarded")
+    if _num(s.get("Sharpe Ratio")) is None:
+        # no estimate is substituted: a run without QuantConnect's own statistics is a failed run
+        log(f"  {name}: QuantConnect returned no statistics (project {pid}); treating the run as failed")
+    untraded = " ".join(str(rt.get(f"Untraded{k}", "")) for k in range(1, 5)).split()
+    return {"cloud_project": pid, "cloud_return": rt.get("Return"), "order_errors": _num(rt.get("OrderErrors")),
+            "untraded_count": _num(rt.get("UntradedCount")), "untraded_top": untraded, "cloud_backtest": bt.get("backtestId"),
             "cloud_sharpe": _num(s.get("Sharpe Ratio")), "cloud_cagr_pct": _num(s.get("Compounding Annual Return")),
             "cloud_drawdown_pct": _num(s.get("Drawdown")), "cloud_beta": _num(s.get("Beta")),
             "cloud_orders": _num(s.get("Total Orders")), "cloud_net_profit_pct": _num(s.get("Net Profit")),

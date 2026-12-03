@@ -6,7 +6,9 @@ C = "/root/workspace/KumoriAlpha2/campaigns/namazu-drill"
 db = sqlite3.connect("file:/root/workspace/KumoriAlpha2/campaigns/kappa-ford/run/kumori.db?mode=ro", uri=True)
 recs = [json.loads(l) for f in sorted(glob.glob(C + "/preflight/screen_*.jsonl")) for l in open(f) if l.strip()]
 ok = [r for r in recs if "error" not in r]
-keep = sorted([r for r in ok if r["sharpe"] >= 0.5 and r["pos"] >= 4], key=lambda r: -r["sharpe"])
+# the re-screen ran before the delisting fix in the simulator, so it is only a coarse filter here:
+# everything at 0.3 or better is seeded and the loop re-tests it with the fixed engine and the real gates
+keep = sorted([r for r in ok if r["sharpe"] >= 0.3], key=lambda r: -r["sharpe"])
 q = ",".join("?" * len(keep))
 meta = {i: (f, idea) for i, f, idea in db.execute(f"select id, formula, idea from trials where id in ({q})", [r["id"] for r in keep])} if keep else {}
 rows = [{"idea": (meta[r["id"]][1] or "re-screened kappa-ford formula"), "formula": meta[r["id"]][0]} for r in keep]

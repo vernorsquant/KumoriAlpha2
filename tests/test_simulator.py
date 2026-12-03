@@ -138,3 +138,21 @@ def test_matches_vectorbt(panel):
     b = perf_stats(theirs, eng.bench)["sharpe"]
     assert abs(a - b) < 0.005
     print(f"\nSharpe: kumori {a:.4f}, vectorbt {b:.4f}; max daily difference {np.abs(res.returns - theirs).max():.2e}")
+
+
+def test_delisted_position_is_closed():
+    """A stock that stops trading must not stay in the book: after DELIST_DAYS days without a
+    price its position is closed at the last price, so gross falls back to the live names."""
+    import numpy as np
+    from kumori.simulate import DELIST_DAYS, _simulate
+    T, N = 40, 2
+    close = np.full((T, N), 10.0)
+    close[10:, 1] = np.nan                                   # stock 1 is delisted on day 10
+    open_ = close.copy()
+    targets = np.array([[0.5, 0.5]])
+    ret, turn, gross, net, applied = _simulate(open_, close, np.array([1], dtype=np.int64), targets,
+                                               True, 0.0, 0.0, 0.0, 0.0)
+    assert abs(gross[9] - 1.0) < 1e-9                        # both held while both trade
+    assert abs(gross[10 + DELIST_DAYS - 2] - 1.0) < 1e-9     # a short gap is not a delisting
+    assert abs(gross[10 + DELIST_DAYS - 1] - 0.5) < 1e-9     # closed after DELIST_DAYS missing days
+    assert abs(gross[-1] - 0.5) < 1e-9 and np.allclose(ret, 0.0)   # closed at the last price: no gain or loss

@@ -253,6 +253,9 @@ def _move(pos, p0, p1):
     return g
 
 
+DELIST_DAYS = 5      # trading days without a price before a position is treated as delisted and closed
+
+
 @njit(cache=True)
 def _simulate(open_, close, trade_rows, targets, exec_open, fee, margin_d, short_d, max_turn):
     T, N = close.shape
@@ -266,9 +269,23 @@ def _simulate(open_, close, trade_rows, targets, exec_open, fee, margin_d, short
     if K == 0:
         return ret, turn, gross, net, applied
     k = 0
+    stale = np.zeros(N, dtype=np.int64)
     for i in range(trade_rows[0], T):
         growth = 1.0
         is_trade = k < K and trade_rows[k] == i
+        # A stock with no price for DELIST_DAYS trading days in a row has stopped trading
+        # (acquired or delisted): the position is closed at its last price and becomes cash.
+        # Without this a dead position stays in the book for good, and over a long window most
+        # of the gross ends up in companies that no longer exist.
+        for j in range(N):
+            if pos[j] != 0.0:
+                if np.isfinite(close[i, j]) and close[i, j] > 0.0:
+                    stale[j] = 0
+                else:
+                    stale[j] += 1
+                    if stale[j] >= DELIST_DAYS:
+                        pos[j] = 0.0
+                        stale[j] = 0
         if is_trade and exec_open:
             growth *= _move(pos, close[i - 1], open_[i])
             cost, traded = _trade(pos, targets[k].copy(), open_[i], fee, max_turn, applied[k])

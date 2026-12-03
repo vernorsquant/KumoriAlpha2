@@ -129,9 +129,12 @@ SETTINGS = {
         "python_dll": "/root/.local/share/uv/python/cpython-3.11.15-linux-x86_64-gnu/lib/libpython3.11.so.1.0",   # CHECK
         "python_path": "/root/Lean/Algorithm/bin/Release:/root/workspace/KumoriAlpha/lean_py311/lib/python3.11/site-packages",   # CHECK
         "data_folder": "/root/workspace/KumoriAlpha/data",   # CHECK: LEAN data root (holds equity/usa/daily)
-        "cash": 100000,
+        "cash": 100000000,               # 100M: with 100k, a 0.1% position is under one share and LEAN skips it
         "timeout_s": 1500,
         "parallel": 2,
+        "mode": "cloud",                   # out-of-sample on QuantConnect cloud (the final say); "local" = LEAN here
+        "cloud_organization": "5cb2063366f9e09d99b74ea6acca7a31",
+        "cloud_credentials": "~/.lean/credentials",
     },
 }
 

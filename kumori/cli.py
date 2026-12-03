@@ -23,7 +23,7 @@ import time
 
 from .spec import SpecError, load_spec
 
-COMMANDS = ["check", "selftest", "round", "loop", "oos", "status", "dashboard", "rescore", "usage", "backtest"]
+COMMANDS = ["check", "selftest", "round", "loop", "oos", "cloud", "compose", "status", "dashboard", "rescore", "usage", "backtest"]
 
 
 def log(msg=""):
@@ -37,7 +37,7 @@ def describe(spec, engine=None) -> list[str]:
     out = [f"Campaign '{spec.run.name}', output in {spec.workdir}",
            f"Data: {d.path} ({d.format}), benchmark {d.benchmark}"
            + (f", extra fields from {d.fields_path}" if d.fields_path else ", price and volume only"),
-           f"In-sample {d.in_sample[0]} to {d.in_sample[1]}; out-of-sample {d.out_of_sample[0]} to {d.out_of_sample[1]}",
+           f"In-sample {d.in_sample[0]} to {d.in_sample[1]}; " + (f"validation (held back, never shown to agents) {d.validation[0]} to {d.validation[1]}; " if d.validation else "") + f"out-of-sample {d.out_of_sample[0]} to {d.out_of_sample[1]}",
            f"Universe: {_universe_text(spec)}",
            f"Allocation ({a.style}, {a.mode.replace('_', ' ')}): {_allocation_text(spec)}",
            f"Execution: {'next open' if a.execution == 'next_open' else 'next close'}; "
@@ -47,12 +47,14 @@ def describe(spec, engine=None) -> list[str]:
            + (f"turnover at most {c.max_turnover:.0%} per rebalance" if c.max_turnover else "no turnover cap"),
            "Custom constraints: " + ("YES, the custom_constraints function in the campaign script is active"
                                      if spec.custom_constraints is not None else "none"),
-           f"Gates: DSR >= {g.dsr_min:g}; |beta| < {g.beta_max:g}; permutation p < {g.perm_p_max:g} "
+           f"Gates: " + (f"in-sample Sharpe >= {g.is_sharpe_min:g}; " if g.is_sharpe_min > 0 else "") + (f"positive in >= {g.min_positive_blocks} of {g.n_blocks} in-sample blocks; " if g.min_positive_blocks else "") + (f"POOL mode: passers are combined (combined in-sample Sharpe >= {g.combo_sharpe_min:g}, validation Sharpe >= {g.val_sharpe_min:g}) before any out-of-sample run; " if g.pool else "") + (f"DSR >= {g.dsr_min:g}; " if g.dsr_min > 0 else "DSR gate off (still computed); ") + f"|beta| < {g.beta_max:g}; permutation p < {g.perm_p_max:g} "
            f"({g.perm_runs} runs, shuffling {'whole days' if g.perm_method == 'days' else 'which stock gets which score'}); "
            f"correlation with leaderboard < {g.corr_max:g}; out-of-sample Sharpe >= {g.oos_sharpe_min:g}",
            f"Agents: {spec.agents.count} per round, {spec.agents.per_agent} formulas each, "
            + ("mock agent (testing)" if spec.agents.mode == "mock" else f"model {spec.agents.model}"),
-           "Out-of-sample: " + ("fast engine only (TESTING, not LEAN)" if spec.lean.engine_only else "LEAN")]
+           "Out-of-sample: " + ("fast engine only (TESTING, not LEAN)" if spec.lean.engine_only else
+                                 (f"QuantConnect cloud backtest (organization {spec.lean.cloud_organization[:6]}...), the final say"
+                                  if spec.lean.mode == "cloud" else "LEAN on this computer"))]
     if engine is not None:
         lang = engine.lang
         extra = sorted(f for f in lang.fields | lang.labels if f in engine.panel.extra)
@@ -140,6 +142,32 @@ def main(argv=None, spec=None) -> int:
             p = permutation_test(eng, args.formula, s["sharpe"], args.perm, method=spec.gates.perm_method)
             print(f"  permutation test ({p.method}): p = {p.p:.3f} ({p.beaten} of {p.runs} shuffled runs did at least "
                   f"as well; shuffled mean Sharpe {p.null_mean:.2f}, 95th pct {p.null_p95:.2f}; {time.time() - t0:.0f}s)")
+        return 0
+
+    if args.command == "compose":
+        # combine the pool, apply the in-sample and validation gates, then the cloud out-of-sample run
+        from . import compose
+        from .store import Store
+        store = Store(spec.workdir / "kumori.db", spec)
+        compose.build(spec, store, log)
+        if spec.lean.mode == "cloud":
+            compose.run_cloud(spec, store, log)
+        return 0
+
+    if args.command == "cloud" or (args.command == "oos" and spec.lean.mode == "cloud"):
+        # QuantConnect cloud out-of-sample: needs only the store, never the in-sample engine
+        if spec.lean.mode != "cloud":
+            print("the cloud command needs lean.mode = cloud", file=sys.stderr)
+            return 2
+        from . import qc_cloud
+        from .store import Store
+        store = Store(spec.workdir / "kumori.db", spec)
+        if args.command == "cloud":
+            qc_cloud.watch(spec, store, log)
+        else:
+            done = qc_cloud.run_pending_cloud(spec, store, log, limit=args.limit)
+            if not done:
+                log("nothing finished an out-of-sample cloud run")
         return 0
 
     from .pipeline import Campaign

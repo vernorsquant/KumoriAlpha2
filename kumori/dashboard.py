@@ -227,6 +227,38 @@ def build(spec, store, engine=None) -> Path:
              f"{states.get('failed_oos', 0):,} failed the {g.oos_sharpe_min:g} floor"),
     ])
 
+    # ---- pool and combined strategies (pool mode)
+    pool_html = ""
+    if g.pool:
+        import json as _json
+        from . import compose
+        pool = store.board(("pool",))
+        combos = compose.rows(store)
+        tiles += tile("In the pool", f"{len(pool):,}", "stable formulas waiting to be combined")
+        crow = "".join(
+            f'<tr><td class="n">{c["id"]}</td><td>{esc(c["created"])}</td><td class="n">{c["n"]}</td>'
+            f'<td class="n">{num(c["avg_corr"])}</td><td class="n">{num(c["is_sharpe"])}</td>'
+            f'<td class="n">{num(c["val_sharpe"])}</td><td class="n">{num(c["oos_sharpe"])}</td>'
+            f'<td>{esc({"failed_is": "Below the in-sample floor", "failed_val": "Failed validation", "pending_oos": "Waiting for the cloud run", "failed_oos": "Failed out of sample", "active": "PASSED out of sample"}.get(c["state"], c["state"]))}</td></tr>'
+            for c in combos)
+        ctable = ('<div class="scroll"><table><tr><th class="n">#</th><th>Built</th><th class="n">Members</th>'
+                  '<th class="n">Avg corr</th><th class="n">In-sample Sharpe</th><th class="n">Validation Sharpe</th>'
+                  '<th class="n">Cloud OOS Sharpe</th><th>Status</th></tr>' + crow + '</table></div>') if combos else \
+            '<div class="empty">No combination built yet.</div>'
+        prow = "".join(
+            f'<tr><td class="n">{e["trial_id"]}</td><td><div class="f">{esc(e["formula"])}</div>'
+            f'<div class="idea">{esc(e["idea"] or "")}</div></td><td>{esc(e["territory"] or "")}</td>'
+            f'<td class="n">{num(e["sharpe"])}</td><td class="n">{num(e["turnover"], 1)}x</td>'
+            f'<td class="n">{num(e["max_corr"])}</td></tr>' for e in sorted(pool, key=lambda e: -e["sharpe"]))
+        ptable = ('<div class="scroll"><table><tr><th class="n">Trial</th><th>Formula and idea</th><th>Territory</th>'
+                  '<th class="n">Sharpe</th><th class="n">Turnover / yr</th><th class="n">Max corr</th></tr>'
+                  + prow + '</table></div>') if pool else '<div class="empty">The pool is empty.</div>'
+        pool_html = (f'<div class="grid"><div class="card"><h2>Combined strategies</h2><p class="sub">The pool held as one book. '
+                     f'Gates: in-sample Sharpe {g.combo_sharpe_min:g}, validation {spec.data.validation[0][:4]}-{spec.data.validation[1][:4]} '
+                     f'Sharpe {g.val_sharpe_min:g}, QuantConnect cloud out-of-sample Sharpe {g.oos_sharpe_min:g}</p>{ctable}</div></div>'
+                     f'<div class="grid"><div class="card"><h2>Pool</h2><p class="sub">Formulas with in-sample Sharpe at least '
+                     f'{g.is_sharpe_min:g}, positive in {g.min_positive_blocks} of {g.n_blocks} blocks, passing the shuffle test</p>{ptable}</div></div>')
+
     # ---- leaderboard table
     rows = []
     for k, e in enumerate(list(active) + list(pending)):
@@ -274,7 +306,8 @@ def build(spec, store, engine=None) -> Path:
 
     # ---- funnel
     after_beta = tested - gates.get("beta", 0)
-    after_dsr = after_beta - gates.get("dsr", 0)
+    after_sharpe = after_beta - gates.get("sharpe", 0) - gates.get("blocks", 0)
+    after_dsr = after_sharpe - gates.get("dsr", 0)
     after_corr = after_dsr - gates.get("corr", 0) - gates.get("oos_dead", 0)
     after_perm = gates.get("passed", 0)
     oos_pass = states.get("active", 0) + states.get("replaced", 0) + sum(
@@ -283,7 +316,8 @@ def build(spec, store, engine=None) -> Path:
               ("New idea, backtested", tested, f"{status.get('duplicate', 0)} repeats, {status.get('near_copy', 0)} near-copies, "
                                                f"{status.get('invalid', 0)} invalid, {status.get('flat', 0)} with no portfolio"),
               (f"Beta under {g.beta_max:g}", after_beta, f"{gates.get('beta', 0)} failed the beta gate"),
-              (f"DSR at least {g.dsr_min:g}", after_dsr, f"{gates.get('dsr', 0)} failed the DSR gate"),
+              *([(f"In-sample Sharpe {g.is_sharpe_min:g}+", after_sharpe, f"{gates.get('sharpe', 0)} failed the Sharpe floor, {gates.get('blocks', 0)} were not stable across blocks")] if g.is_sharpe_min > 0 else []),
+              *([(f"DSR at least {g.dsr_min:g}", after_dsr, f"{gates.get('dsr', 0)} failed the DSR gate")] if g.dsr_min > 0 else []),
               ("Different from leaderboard", after_corr, f"{gates.get('corr', 0)} too correlated with an entry, "
                                                          f"{gates.get('oos_dead', 0)} copies of an out-of-sample failure"),
               (f"Shuffle test p under {g.perm_p_max:g}", after_perm, f"{gates.get('perm', 0)} failed the shuffle test"),
@@ -318,11 +352,12 @@ def build(spec, store, engine=None) -> Path:
     setup = (f"{a.mode.replace('_', ' ')}, {book}, rebalance every {a.rebalance_days} days, in-sample "
                f"{spec.data.in_sample[0]} to {spec.data.in_sample[1]}")
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="300">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30">
 <title>KumoriAlpha: {esc(spec.run.name)}</title><style>{CSS}</style></head><body><main>
 <h1>KumoriAlpha: {esc(spec.run.name)}</h1>
 <p class="sub">{esc(setup)}. Updated {time.strftime('%Y-%m-%d %H:%M')}.</p>
 <div class="grid tiles">{tiles}</div>
+{pool_html}
 <div class="grid"><div class="card"><h2>Leaderboard</h2>
 <p class="sub">Strategies that passed every in-sample gate. DSR is recomputed after every round, so entries can drop off.</p>{table}</div></div>
 <div class="grid two"><div class="card"><h2>Leaderboard as one portfolio</h2><p class="sub">{esc(port_sub)}</p>{port_html}</div>

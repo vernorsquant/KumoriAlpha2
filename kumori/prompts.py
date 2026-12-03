@@ -179,8 +179,22 @@ def build_brief(spec, store, round: int, agent: int, territory: dict, target: st
                                                          if k in lang.labels else "") for k in names)
     bar = (f"So far {state['n_trials']} formulas covering {state['n_clusters']} distinct ideas have been tested. "
            f"The best in-sample Sharpe expected from that much searching by luck alone is about "
-           f"{state['sr0']:.2f} a year, and a formula has to clear that bar with 95% confidence."
+           f"{state['sr0']:.2f} a year, and a formula has to clear that bar with {spec.gates.dsr_min:.0%} confidence."
            if state["n_trials"] else "This is the first round, so the bar starts low and rises with every idea tried.")
+    if spec.gates.is_sharpe_min > 0:
+        bar = (f"Reach an in-sample Sharpe of at least {spec.gates.is_sharpe_min:g} a year AFTER trading costs "
+               f"({spec.allocation.cost_bps:g} bps per trade, rebalanced every {spec.allocation.rebalance_days} trading days). "
+               "Costs dominate fast formulas: slow, persistent scores (weeks to months) keep turnover low. "
+               "A score that reshuffles most stocks at every rebalance loses its edge to costs."
+               + (f" It must also be STABLE: positive in at least {spec.gates.min_positive_blocks} of {spec.gates.n_blocks} "
+                  "equal blocks of the in-sample period. A steady moderate Sharpe beats a high one earned in a single stretch."
+                  if spec.gates.min_positive_blocks > 0 else "")
+               + (" Accepted formulas join a POOL that is combined into one strategy, so a formula that works for a "
+                  "different reason than the pool members listed below is worth more than a stronger copy of one of them. "
+                  "Use different data families: price path, volume and liquidity, fundamentals (value, quality, growth, "
+                  "issuance), earnings days, sector-relative comparisons." if spec.gates.pool else "")
+               + (f" The best Sharpe expected from luck alone over the {state['n_clusters']} ideas tried so far is about "
+                  f"{state['sr0']:.2f}; the shuffle test below is what separates skill from luck." if state["n_trials"] else ""))
     n = spec.agents.per_agent
     return f"""YOUR TASK: write {n} NEW stock-ranking formulas, each a genuinely different idea.
 

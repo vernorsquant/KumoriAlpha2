@@ -42,6 +42,7 @@ class Data:
     benchmark: str = "SPY"
     in_sample: list = field(default_factory=lambda: ["2012-01-01", "2019-12-31"])
     out_of_sample: list = field(default_factory=lambda: ["2020-01-01", "2025-12-31"])
+    validation: list = field(default_factory=list)   # optional held-back window between in_sample and out_of_sample; agents never see it
     max_tickers: int = 0                      # 0 = all
     fields_path: str = ""                     # folder of extra point-in-time fields; "" = none
 
@@ -98,7 +99,13 @@ class Constraints:
 
 @dataclass
 class Gates:
-    dsr_min: float = 0.95
+    dsr_min: float = 0.95                     # 0 = DSR gate off (DSR still computed and shown)
+    is_sharpe_min: float = 0.0                # in-sample Sharpe floor; 0 = off
+    min_positive_blocks: int = 0              # in-sample return must be positive in at least this many of n_blocks equal blocks; 0 = off
+    n_blocks: int = 4
+    pool: bool = False                        # true = in-sample passers go to a pool to be combined, not straight to out-of-sample
+    combo_sharpe_min: float = 1.2             # combined strategy: in-sample Sharpe floor
+    val_sharpe_min: float = 0.8               # combined strategy: validation-window Sharpe floor
     beta_max: float = 0.75                    # absolute value of beta to the benchmark
     perm_p_max: float = 0.10
     perm_runs: int = 1000
@@ -140,6 +147,9 @@ class Lean:
     timeout_s: int = 1500
     parallel: int = 2
     engine_only: bool = False                 # true = score OOS with the fast engine (no LEAN; for testing)
+    mode: str = "local"                       # local: LEAN on this computer | cloud: QuantConnect cloud backtests
+    cloud_organization: str = ""              # QuantConnect organization id (cloud mode)
+    cloud_credentials: str = "~/.lean/credentials"   # LEAN CLI credentials file: user-id, api-token
 
 
 SECTIONS = {"run": Run, "data": Data, "universe": Universe, "search": Search, "allocation": Allocation,
@@ -180,6 +190,7 @@ class Spec:
         only comparable under one fingerprint."""
         d = asdict(self.data)
         d.pop("out_of_sample")
+        d.pop("validation", None)
         d["path"] = Path(d["path"]).name
         d["fields_path"] = Path(d["fields_path"]).name if d["fields_path"] else ""
         blob = json.dumps({"data": d, "universe": asdict(self.universe), "allocation": asdict(self.allocation),
@@ -225,6 +236,11 @@ def validate(s: Spec) -> None:
         need(isinstance(w, list) and len(w) == 2 and str(w[0]) < str(w[1]), f"[data] {key} must be [start, end]")
         setattr(d, key, [str(w[0]), str(w[1])])
     need(d.in_sample[1] < d.out_of_sample[0], "[data] out_of_sample must start after in_sample ends")
+    if d.validation:
+        need(len(d.validation) == 2 and d.in_sample[1] < d.validation[0] <= d.validation[1] < d.out_of_sample[0],
+             "[data] validation must lie between in_sample and out_of_sample")
+    need(0 <= g.min_positive_blocks <= g.n_blocks and g.n_blocks >= 1, "[gates] need 0 <= min_positive_blocks <= n_blocks")
+    need(not g.pool or bool(d.validation), "[gates] pool mode needs a [data] validation window")
 
     need(u.mode in ("all", "index", "top_liquid"), "[universe] mode must be all, index or top_liquid")
     need(u.mode != "index" or d.fields_path,
@@ -274,9 +290,13 @@ def validate(s: Spec) -> None:
                  f"[constraints] {a.n_short} names at max_weight {c.max_weight:g} cannot hold gross_short {a.gross_short:g}")
     need(c.max_turnover >= 0, "[constraints] max_turnover cannot be negative")
 
-    need(0 < g.dsr_min < 1 and 0 < g.perm_p_max < 1, "[gates] dsr_min and perm_p_max are probabilities")
+    need(0 <= g.dsr_min < 1 and 0 < g.perm_p_max < 1, "[gates] dsr_min and perm_p_max are probabilities")
+    need(g.is_sharpe_min >= 0, "[gates] is_sharpe_min cannot be negative")
+    need(g.dsr_min > 0 or g.is_sharpe_min > 0, "[gates] turn on at least one of dsr_min or is_sharpe_min")
     need(0 < g.corr_max <= 1 and 0 < g.cluster_corr < 1, "[gates] correlations must be between 0 and 1")
     need(g.perm_runs >= 19, "[gates] perm_runs must be at least 19")
+    need(s.lean.mode in ("local", "cloud"), "[lean] mode must be local or cloud")
+    need(s.lean.mode != "cloud" or bool(s.lean.cloud_organization), "[lean] cloud mode needs cloud_organization")
     need(g.perm_method in ("days", "signal"), "[gates] perm_method must be days or signal")
     need(s.agents.mode in ("command", "mock"), "[agents] mode must be command or mock")
     need(s.agents.count >= 1 and s.agents.per_agent >= 1, "[agents] count and per_agent must be at least 1")

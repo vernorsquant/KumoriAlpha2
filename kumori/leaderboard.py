@@ -88,13 +88,21 @@ def run_gates(store: Store, spec, engine, round: int, scores: Scores, log=print)
         if abs(t["beta"]) >= g.beta_max:
             store.update_trial(tid, gate="beta")
             continue
+        if g.is_sharpe_min > 0 and t["sharpe"] < g.is_sharpe_min:
+            store.update_trial(tid, gate="sharpe")
+            continue
+        if g.min_positive_blocks > 0:
+            ok = sum(float(b.mean()) > 0 for b in np.array_split(x, g.n_blocks))
+            if ok < g.min_positive_blocks:
+                store.update_trial(tid, gate="blocks")
+                continue
         if t["dsr"] < g.dsr_min:
             store.update_trial(tid, gate="dsr")
             continue
         if len(dead) and float(np.max(_corr_to(x, dead_R))) >= g.corr_max:
             store.update_trial(tid, gate="oos_dead")
             continue
-        live = store.board(LIVE)
+        live = store.board(LIVE + ("pool",)) if g.pool else store.board(LIVE)
         live_ids = [e["trial_id"] for e in live]
         replaces = None
         max_corr, corr_with = 0.0, None
@@ -119,14 +127,14 @@ def run_gates(store: Store, spec, engine, round: int, scores: Scores, log=print)
             log(f"  trial {tid}: failed permutation test (p >= {perm.p:.3f} after {perm.runs} runs)")
             continue
         store.update_trial(tid, gate="passed")
-        store.board_add(tid, round, float(t["dsr"]), replaces)
+        store.board_add(tid, round, float(t["dsr"]), replaces, state="pool" if g.pool else "pending_oos")
         if replaces is not None:
             inc = store.db.execute("SELECT state FROM leaderboard WHERE trial_id=?", (replaces,)).fetchone()
-            if inc and inc["state"] == "pending_oos":         # incumbent never ran out of sample: swap now
+            if inc and inc["state"] in ("pending_oos", "pool"):         # incumbent never ran out of sample: swap now
                 store.board_set(replaces, round, state="replaced", note=f"replaced by trial {tid} before its OOS run")
         store.commit()
         passed.append(tid)
-        log(f"  trial {tid}: passed in-sample gates (DSR {t['dsr']:.3f}, Sharpe {t['sharpe']:.2f}, "
+        log(f"  trial {tid}: " + ("joins the pool" if g.pool else "passed in-sample gates") + f" (DSR {t['dsr']:.3f}, Sharpe {t['sharpe']:.2f}, "
             f"beta {t['beta']:.2f}, p {perm.p:.3f}, max corr {max_corr:.2f})"
             + (f", challenges trial {replaces}" if replaces else ""))
     store.commit()

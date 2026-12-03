@@ -48,7 +48,7 @@ class Campaign:
             "lang": self.engine.lang,
             "field_docs": self.engine.panel.field_docs,
             "reps": representatives(self.store),
-            "board": [dict(e) for e in self.store.board(LIVE)],
+            "board": [dict(e) for e in self.store.board(LIVE + ("pool",) if self.spec.gates.pool else LIVE)],
             "n_trials": len(scores.ids),
             "n_clusters": scores.est.n_clusters if scores.est else 0,
             "sr0": scores.sr0_annual,
@@ -146,7 +146,8 @@ class Campaign:
             lean_handoff.run_pending(spec, store, log, round=rnd)
         dashboard.build(spec, store, self.engine)
         log(f"round {rnd} done in {time.time() - t0:.0f}s; {len(store.board(('active',)))} on the leaderboard, "
-            f"{len(store.board(('pending_oos',)))} waiting for out-of-sample")
+            f"{len(store.board(('pending_oos',)))} waiting for out-of-sample"
+            + (f", {len(store.board(('pool',)))} in the pool" if spec.gates.pool else ""))
         return {"round": rnd, "tested": tally["tested"], "passed": passed}
 
     def _log_territories(self, rnd, plan, cands):

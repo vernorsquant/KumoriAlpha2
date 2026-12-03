@@ -171,9 +171,9 @@ class Store:
             f"FROM leaderboard l JOIN trials t ON t.id = l.trial_id WHERE l.state IN ({q}) "
             f"ORDER BY l.dsr DESC", tuple(states)).fetchall()
 
-    def board_add(self, trial_id, round, dsr, replaces=None):
+    def board_add(self, trial_id, round, dsr, replaces=None, state="pending_oos"):
         self.db.execute("INSERT OR REPLACE INTO leaderboard (trial_id, state, added_round, updated_round, dsr, replaces) "
-                        "VALUES (?,?,?,?,?,?)", (trial_id, "pending_oos", round, round, dsr, replaces))
+                        "VALUES (?,?,?,?,?,?)", (trial_id, state, round, round, dsr, replaces))
 
     def board_set(self, trial_id, round=None, **fields):
         if round is not None:

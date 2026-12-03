@@ -27,11 +27,11 @@ class Result:
 
 class Engine:
     def __init__(self, spec, panel: Panel | None = None, window: str = "is"):
-        if window not in ("is", "oos"):
-            raise ValueError("window must be 'is' or 'oos'")
+        if window not in ("is", "val", "oos"):
+            raise ValueError("window must be 'is', 'val' or 'oos'")
         self.spec = spec
         self.window = window
-        lo, hi = spec.data.in_sample if window == "is" else spec.data.out_of_sample
+        lo, hi = {"is": spec.data.in_sample, "val": spec.data.validation, "oos": spec.data.out_of_sample}[window]
         full = panel if panel is not None else load_panel(spec)
         self.panel = full.slice(None, hi)
         self.start = self.panel.index_of(lo)

@@ -81,6 +81,10 @@ class KumoriCloudOOS(QCAlgorithm):
                     sec = None
             if sec is None:
                 sec = self.add_equity(t, Resolution.DAILY)
+            # trade real prices: splits adjust the holding and dividends arrive as cash. With
+            # adjusted prices a large special distribution rewrites the whole price history and a
+            # position sized on it produces an impossible one-day jump in the equity curve
+            sec.set_data_normalization_mode(DataNormalizationMode.RAW)
             sec.set_slippage_model(ConstantSlippageModel(job["slippage"]))
             # the engine charges cost_bps per trade as its whole trading cost; charging broker fees on
             # top would count costs twice, so the cloud run uses the same single cost

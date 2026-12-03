@@ -282,6 +282,8 @@ def window_engine(spec, formula: str, window: str = "oos") -> tuple[Engine, str 
     """An engine for one window that loads only the fields `formula` needs. Returns (engine, tmpdir)."""
     import copy
     keep = formula_fields(formula, spec.data.fields_path)
+    # a custom constraint function may read fields the formula does not name: it lists them in `.fields`
+    keep = sorted(set(keep) | set(getattr(spec.custom_constraints, "fields", ()) or ()))
     s2 = copy.deepcopy(spec)
     tmp = None
     if spec.data.fields_path:

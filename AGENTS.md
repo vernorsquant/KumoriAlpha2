@@ -101,7 +101,7 @@ hold 100%). If a check fails, explain the conflict and ask which side to change.
 - How many agents per round, how many formulas each, and which model (`SETTINGS["agents"]`).
 - How many rounds (`run.max_rounds`, or `loop --rounds N`).
 
-**[not built]:** analyst estimates, insider and holdings data, historical (point-in-time)
+**[not built]:** analyst estimates, historical (point-in-time)
 sector labels, per-stock borrow costs, more than one formula per strategy.
 
 ### Then

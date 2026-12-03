@@ -6,3 +6,12 @@ cache/
 data/
 campaigns/*/run/
 *.log
+campaigns/*/diag/*.txt
+campaigns/*/diag/*.out
+campaigns/*/diag/*.npz
+campaigns/*/preflight/*.jsonl
+campaigns/*/preflight/*.out
+campaigns/*/preflight/*.txt
+campaigns/*/preflight/ret/
+campaigns/*/preflight/preflight.json
+campaigns/*/preflight/screen_summary.json

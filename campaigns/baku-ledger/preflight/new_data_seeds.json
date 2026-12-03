@@ -1,0 +1,154 @@
+[
+ {
+  "idea": "Cumulative open-market insider buying over six months, relative to company size: insiders buy with their own money when they see value.",
+  "formula": "rank(ts_sum(insider_buy, 126))"
+ },
+ {
+  "idea": "Same over one year, to catch slow accumulation.",
+  "formula": "rank(ts_sum(insider_buy, 252))"
+ },
+ {
+  "idea": "Cluster buying: number of different insiders buying in a quarter matters more than dollars.",
+  "formula": "rank(ts_sum(insider_buyers, 63))"
+ },
+ {
+  "idea": "Cluster buying over six months.",
+  "formula": "rank(ts_sum(insider_buyers, 126))"
+ },
+ {
+  "idea": "Net balance of buyers and sellers over six months.",
+  "formula": "zscore((ts_sum(insider_buyers, 126) - ts_sum(insider_sellers, 126)) / (ts_sum(insider_buyers, 126) + ts_sum(insider_sellers, 126) + 1))"
+ },
+ {
+  "idea": "Net balance of buyers and sellers over a year.",
+  "formula": "zscore((ts_sum(insider_buyers, 252) - ts_sum(insider_sellers, 252)) / (ts_sum(insider_buyers, 252) + ts_sum(insider_sellers, 252) + 1))"
+ },
+ {
+  "idea": "Net dollars bought minus sold over six months, ranked.",
+  "formula": "rank(ts_sum(insider_buy, 126) - ts_sum(insider_sell, 126))"
+ },
+ {
+  "idea": "Net dollars over a year, ranked.",
+  "formula": "rank(ts_sum(insider_buy, 252) - ts_sum(insider_sell, 252))"
+ },
+ {
+  "idea": "Abnormal selling: this quarter's selling against the company's own two-year habit; routine selling is ignored.",
+  "formula": "-rank(ts_sum(insider_sell, 63) / (ts_sum(insider_sell, 504) / 8 + 1e-6))"
+ },
+ {
+  "idea": "Abnormal number of sellers against the company's own habit.",
+  "formula": "-rank(ts_sum(insider_sellers, 63) / (ts_sum(insider_sellers, 504) / 8 + 0.25))"
+ },
+ {
+  "idea": "Selling that stops: regular sellers go quiet for a quarter.",
+  "formula": "rank(ts_sum(insider_sellers, 504)) * rank(-ts_sum(insider_sellers, 63))"
+ },
+ {
+  "idea": "Insiders buying after the stock fell: a contrarian purchase carries more information.",
+  "formula": "rank(ts_sum(insider_buy, 126)) * rank(-ts_sum(returns, 126))"
+ },
+ {
+  "idea": "Insiders selling after the stock rose a lot.",
+  "formula": "-rank(ts_sum(insider_sell, 126)) * rank(ts_sum(returns, 252))"
+ },
+ {
+  "idea": "Buying that is unusual for that company.",
+  "formula": "rank(ts_sum(insider_buy, 63) / (ts_sum(insider_buy, 756) + 1e-6))"
+ },
+ {
+  "idea": "Recency of the last insider purchase.",
+  "formula": "-rank(days_since(insider_buy > 0))"
+ },
+ {
+  "idea": "No insider has sold for a long time.",
+  "formula": "rank(days_since(insider_sell > 0))"
+ },
+ {
+  "idea": "Many sellers at once in the past quarter.",
+  "formula": "-rank(ts_max(insider_sellers, 63))"
+ },
+ {
+  "idea": "Buyers minus sellers, counted in days with activity over a year.",
+  "formula": "zscore(ts_count(where(insider_buy > 0, 1, log(-1)), 252) - ts_count(where(insider_sell > 0, 1, log(-1)), 252))"
+ },
+ {
+  "idea": "Insider buying in companies that are also shrinking their share count.",
+  "formula": "rank(ts_sum(insider_buyers, 252)) + rank(-clip(share_issuance, -0.5, 1))"
+ },
+ {
+  "idea": "Insider selling together with share issuance: both say the stock is fully priced.",
+  "formula": "-rank(ts_sum(insider_sell, 252)) - rank(clip(share_issuance, -0.5, 1))"
+ },
+ {
+  "idea": "Insider net buying combined with free cash flow yield.",
+  "formula": "rank(ts_sum(insider_buy, 252) - ts_sum(insider_sell, 252)) + rank(fcf_yield)"
+ },
+ {
+  "idea": "Insider net balance within industry.",
+  "formula": "group_neutralize(zscore((ts_sum(insider_buyers, 252) - ts_sum(insider_sellers, 252)) / (ts_sum(insider_buyers, 252) + ts_sum(insider_sellers, 252) + 1)), industry)"
+ },
+ {
+  "idea": "Insider buying within sector, six months.",
+  "formula": "group_neutralize(rank(ts_sum(insider_buy, 126)), sector)"
+ },
+ {
+  "idea": "Selling intensity trend: last six months of selling against the six months before.",
+  "formula": "-zscore(winsorize(ts_sum(insider_sell, 126) - ts_delay(ts_sum(insider_sell, 126), 126), 3))"
+ },
+ {
+  "idea": "Buying intensity trend.",
+  "formula": "zscore(winsorize(ts_sum(insider_buy, 126) - ts_delay(ts_sum(insider_buy, 126), 126), 3))"
+ },
+ {
+  "idea": "Insider buying when few stocks are in an uptrend: purchases in weak markets.",
+  "formula": "rank(ts_sum(where(breadth_200d < ts_median(breadth_200d, 504), insider_buy, 0), 252))"
+ },
+ {
+  "idea": "Insider selling is less informative after earnings windows; selling outside them is more so.",
+  "formula": "-rank(ts_sum(where(ts_sum(earnings_day, 21) > 0, 0, insider_sell), 252))"
+ },
+ {
+  "idea": "Long memory of insider buying over two years.",
+  "formula": "rank(ts_sum(insider_buyers, 504))"
+ },
+ {
+  "idea": "Decayed net insider flow.",
+  "formula": "zscore(winsorize(decay_linear(insider_buy - insider_sell, 252), 3))"
+ },
+ {
+  "idea": "Insider buying against a low valuation.",
+  "formula": "rank(ts_sum(insider_buy, 252)) * rank(book_to_price)"
+ },
+ {
+  "idea": "Breadth of institutional ownership rising, added to insider net balance (holdings empty before Aug 2013).",
+  "formula": "zscore((ts_sum(insider_buyers, 252) - ts_sum(insider_sellers, 252)) / (ts_sum(insider_buyers, 252) + ts_sum(insider_sellers, 252) + 1)) + where(inst_holders > 0, zscore(winsorize(inst_holders_chg, 3)), 0)"
+ },
+ {
+  "idea": "Institutions adding ownership, added to insider net dollars.",
+  "formula": "rank(ts_sum(insider_buy, 252) - ts_sum(insider_sell, 252)) + where(inst_holders > 0, rank(inst_own_chg), 0.5)"
+ },
+ {
+  "idea": "Few holders for the company's size (neglected), added to insider buying.",
+  "formula": "rank(ts_sum(insider_buyers, 252)) + where(inst_holders > 0, rank(-neutralize(log(inst_holders + 1), log_mcap)), 0.5)"
+ },
+ {
+  "idea": "Put/call balance among institutions as hedging demand, added to abnormal insider selling.",
+  "formula": "-rank(ts_sum(insider_sellers, 63) / (ts_sum(insider_sellers, 504) / 8 + 0.25)) + where(inst_holders > 0, rank(-inst_put_call), 0.5)"
+ },
+ {
+  "idea": "Crowded and falling: high institutional ownership that is being reduced, with share issuance as the full-history leg.",
+  "formula": "-rank(clip(share_issuance, -0.5, 1)) + where(inst_holders > 0, rank(inst_own_chg) - rank(inst_own) / 2, 0.25)"
+ },
+ {
+  "idea": "Holder count rising with free cash flow yield as the full-history leg.",
+  "formula": "rank(fcf_yield) + where(inst_holders > 0, rank(inst_holders_chg), 0.5)"
+ },
+ {
+  "idea": "Two quarters of rising holder counts, with insider net balance.",
+  "formula": "rank(ts_sum(insider_buyers, 126) - ts_sum(insider_sellers, 126)) + where(inst_holders > 0, rank(inst_holders_chg + ts_delay(inst_holders_chg, 63)), 0.5)"
+ },
+ {
+  "idea": "Low institutional ownership with insider buying: insiders are the informed marginal buyer.",
+  "formula": "rank(ts_sum(insider_buy, 252)) + where(inst_holders > 0, rank(-inst_own), 0.5)"
+ }
+]

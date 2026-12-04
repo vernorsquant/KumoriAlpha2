@@ -236,12 +236,13 @@ def build(spec, store, engine=None) -> Path:
         combos = compose.rows(store)
         tiles += tile("In the pool", f"{len(pool):,}", "stable formulas waiting to be combined")
         crow = "".join(
-            f'<tr><td class="n">{c["id"]}</td><td>{esc(c["created"])}</td><td class="n">{c["n"]}</td>'
+            f'<tr><td class="n">{c["id"]}</td><td>{esc(c["created"])}</td>'
+            f'<td>{esc(compose.KINDS.get(c["kind"] or "all", c["kind"] or ""))}</td><td class="n">{c["n"]}</td>'
             f'<td class="n">{num(c["avg_corr"])}</td><td class="n">{num(c["is_sharpe"])}</td>'
             f'<td class="n">{num(c["val_sharpe"])}</td><td class="n">{num(c["oos_sharpe"])}</td>'
             f'<td>{esc({"failed_is": "Below the in-sample floor", "failed_val": "Failed validation", "pending_oos": "Waiting for the cloud run", "failed_oos": "Failed out of sample", "active": "PASSED out of sample"}.get(c["state"], c["state"]))}</td></tr>'
             for c in combos)
-        ctable = ('<div class="scroll"><table><tr><th class="n">#</th><th>Built</th><th class="n">Members</th>'
+        ctable = ('<div class="scroll"><table><tr><th class="n">#</th><th>Built</th><th>Blend</th><th class="n">Members</th>'
                   '<th class="n">Avg corr</th><th class="n">In-sample Sharpe</th><th class="n">Validation Sharpe</th>'
                   '<th class="n">Cloud OOS Sharpe</th><th>Status</th></tr>' + crow + '</table></div>') if combos else \
             '<div class="empty">No combination built yet.</div>'
@@ -253,7 +254,7 @@ def build(spec, store, engine=None) -> Path:
         ptable = ('<div class="scroll"><table><tr><th class="n">Trial</th><th>Formula and idea</th><th>Territory</th>'
                   '<th class="n">Sharpe</th><th class="n">Turnover / yr</th><th class="n">Max corr</th></tr>'
                   + prow + '</table></div>') if pool else '<div class="empty">The pool is empty.</div>'
-        pool_html = (f'<div class="grid"><div class="card"><h2>Combined strategies</h2><p class="sub">The pool held as one book. '
+        pool_html = (f'<div class="grid"><div class="card"><h2>Combined strategies</h2><p class="sub">Blends of the pool, each held as one book. '
                      f'Gates: in-sample Sharpe {g.combo_sharpe_min:g}, validation {spec.data.validation[0][:4]}-{spec.data.validation[1][:4]} '
                      f'Sharpe {g.val_sharpe_min:g}, QuantConnect cloud out-of-sample Sharpe {g.oos_sharpe_min:g}</p>{ctable}</div></div>'
                      f'<div class="grid"><div class="card"><h2>Pool</h2><p class="sub">Formulas with in-sample Sharpe at least '

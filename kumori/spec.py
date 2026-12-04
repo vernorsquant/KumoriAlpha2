@@ -106,6 +106,7 @@ class Gates:
     pool: bool = False                        # true = in-sample passers go to a pool to be combined, not straight to out-of-sample
     combo_sharpe_min: float = 1.2             # combined strategy: in-sample Sharpe floor
     val_sharpe_min: float = 0.8               # combined strategy: validation-window Sharpe floor
+    blends: list = field(default_factory=lambda: ["by_idea", "spread", "all"])   # pool mode: which blends each check builds, in the order they get validation looks (see kumori/compose.py)
     beta_max: float = 0.75                    # absolute value of beta to the benchmark
     perm_p_max: float = 0.10
     perm_runs: int = 1000
@@ -241,6 +242,8 @@ def validate(s: Spec) -> None:
              "[data] validation must lie between in_sample and out_of_sample")
     need(0 <= g.min_positive_blocks <= g.n_blocks and g.n_blocks >= 1, "[gates] need 0 <= min_positive_blocks <= n_blocks")
     need(not g.pool or bool(d.validation), "[gates] pool mode needs a [data] validation window")
+    need(len(g.blends) >= 1 and len(set(g.blends)) == len(g.blends) and all(k in ("by_idea", "spread", "all") for k in g.blends),
+         "[gates] blends must list one or more of by_idea, spread, all (each once)")
 
     need(u.mode in ("all", "index", "top_liquid"), "[universe] mode must be all, index or top_liquid")
     need(u.mode != "index" or d.fields_path,

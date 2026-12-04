@@ -42,7 +42,7 @@ while True:
     cloud = "on (agreement test passed)" if os.path.exists(C + "/run/CLOUD_OK") else "OFF: the QuantConnect agreement test has not passed; blends that pass 2020-2022 wait in a queue"
     f = lambda v, d=2: "-" if v is None else f"{v:.{d}f}"
     rows = "".join(f"<tr><td>{c[0]}</td><td>{c[1]}</td><td>{c[2]}</td><td>{f(c[3])}</td><td>{f(c[4])}</td><td>{html.escape(lab.get(c[5], c[5]))}</td><td>{f(c[6])}</td></tr>" for c in comps)
-    comp_log = [l for l in tail(C + "/compose.log", 300) if not re.search(r"cloud backtest .*%|not visible|validation run|backtest started|Running as unit", l)][-12:]
+    comp_log = [l for l in tail(C + "/compose.log", 300) if not re.search(r"cloud backtest .*%|not visible|validation run|in-sample run|out-of-sample run|backtest started|Running as unit", l)][-12:]
     board = os.path.exists(C + "/run/dashboard/index.html") and os.path.getsize(C + "/run/dashboard/index.html") > 2000
     page = f"""<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="20"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} live</title><style>body{{font:14px system-ui,sans-serif;margin:18px;background:#0f1419;color:#d8dee9}}h2{{margin:0 0 4px}}.k{{display:inline-block;margin:8px 22px 8px 0}}.k b{{display:block;font-size:22px;color:#fff}}

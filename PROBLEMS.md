@@ -162,3 +162,58 @@ stops after 48 hours. To stop sooner: `touch campaigns/namazu-drill/run/STOP`.
 ### E6. Earlier campaigns were not re-run after the fixes — open
 `baku-ledger` was stopped before its first round. `kappa-ford` and older stores keep their
 original numbers (see B1). If any of them is quoted again, say it predates the delisting fix.
+
+### E7. The blend gates charged every member its own costs — fixed 2026-12-03, not yet run on real data
+The mining-window and 2020-2022 gates scored a blend as the mean of its members' returns. Each
+member pays its own trading cost and short fee, but the cloud run trades one book holding the
+average weights, where opposite trades and opposite positions cancel. So the gates read lower
+than the book that would have been submitted.
+
+Fix: both gates now score the one combined book (`book_returns` in `kumori/compose.py`, tests in
+`tests/test_compose.py`). The mean of the members is still logged and stored in the blend's
+`stats`. The engine number stored next to a cloud result is the combined book too.
+
+Size of the effect, measured only on made-up data so far: 1,500 scores with no edge at all on a
+synthetic market, run through the simulator with `namazu-drill`'s allocation. The 8 that passed
+the pool rule by luck blended to -0.80 on the held-back window as a mean of members and -0.25 as
+one book (return -1.04% against -0.32% a year). Those members were uncorrelated, which is the
+largest the gap can be; a real pool is correlated and the gap is smaller. Not measured on a
+campaign store.
+
+What it does not change: the `kappa-ford` blends (-0.62, -0.63, -0.62) were scored the old way
+and were not re-scored. Their 2020 loss (-1.57, 6% of members positive) is far larger than any
+cost effect, so the fail verdicts stand. A blend already recorded as failed is not looked at
+again. Each blend check now also runs every member on the mining window, so it takes about
+twice as long.
+
+### E8. A failed blend could never change — changed 2026-12-03, not yet run on real data
+The only blend was the whole pool at equal weight per formula. After a failed 2020-2022 check
+every later blend was the same pool plus a few members (`kappa-ford`: 43, 50 and 54 members,
+-0.62, -0.63, -0.62), and a crowded idea was most of the book (see A3).
+
+Change: each check now builds up to three blends of the pool, set from mining-window returns
+only (`gates.blends`, default `by_idea`, `spread`, `all`; see the top of `kumori/compose.py`):
+equal weight per idea, a low-correlation subset of at most 15, and the old equal weight per
+formula. Blends that come out the same are checked once. `gates.blends = ["all"]` gives the old
+behaviour.
+
+What to watch:
+- **More looks at 2020-2022.** The limit is still three validation looks a day, but a pool can
+  now use all three at once. Each extra blend is one more chance to pass that window by luck;
+  a pass means less than it did with one blend (see E1).
+- **It rearranges the same formulas.** In `kappa-ford` every theme moved with the blend and 24%
+  of members made money in 2020-2022, so these blends would most likely have failed there too.
+  Not re-run.
+- **Time.** One run per pool member per window is shared by all blends, plus one run per blend.
+  With three blends waiting for the cloud, the cloud step is three backtests. Whether a full
+  check still fits the conductor's 4-hour limit on a large pool has not been measured.
+- **Running campaigns.** `namazu-drill` picks this up at its next blend check after a pull. The
+  store gains two columns (`kind`, `weights`) on first use; older rows count as equal-weight
+  blends of their members.
+
+### E9. What a blend's costs take was not reported — changed 2026-12-03
+Each blend check now logs and stores, for the combined book on each window: how much it trades
+a year, its average gross, what trading cost and the short fee take a year, and its Sharpe
+before costs (`is_book`, `val_book`, `engine_book` in the blend's `stats`). This is a readout
+only. Nothing about rebalancing or the turnover cap was changed: those settings are frozen per
+campaign, and there is no real-pool number yet to choose new values from (see B4).
